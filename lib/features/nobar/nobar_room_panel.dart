@@ -75,7 +75,10 @@ class _NobarRoomPanelState extends ConsumerState<NobarRoomPanel> {
   void _onEvent(NobarEvent e) {
     if (!mounted) return;
     if (e.type == 'reaction') {
-      if (kNobarReactions.contains(e.value)) widget.onReaction(e.value);
+      // Reaksi sendiri sudah tampil saat tombol ditekan.
+      if (e.uid != _repo.user.uid && kNobarReactions.contains(e.value)) {
+        widget.onReaction(e.value);
+      }
     } else if (e.type == 'typing' && e.uid != _repo.user.uid) {
       setState(() => _typing[e.uid] = (name: e.name, at: DateTime.now()));
     }
@@ -105,9 +108,16 @@ class _NobarRoomPanelState extends ConsumerState<NobarRoomPanel> {
   }
 
   Future<void> _react(String emoji) async {
+    // Tampil langsung, tanpa menunggu balasan server.
+    widget.onReaction(emoji);
     try {
       await _repo.sendEvent(widget.room.code, 'reaction', value: emoji);
-    } catch (_) {}
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Reaksi gagal dikirim: $e')),
+      );
+    }
   }
 
   /// Host menekan lama peserta untuk menyerahkan peran host.
@@ -333,6 +343,7 @@ class _NobarRoomPanelState extends ConsumerState<NobarRoomPanel> {
             children: [
               for (final e in kNobarReactions)
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () => _react(e),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
