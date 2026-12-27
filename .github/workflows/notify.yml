@@ -1,0 +1,33 @@
+name: Kirim notifikasi
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: notify
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache/restore@v4
+        with:
+          path: .notify-state.json
+          key: notify-state-${{ github.run_id }}
+          restore-keys: notify-state-
+      - run: npm install --no-save firebase-admin@13
+      - run: node tool/notify.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .notify-state.json
+          key: notify-state-${{ github.run_id }}

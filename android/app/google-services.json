@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "33564306301",
+    "project_id": "xstream-3faa7",
+    "storage_bucket": "xstream-3faa7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:33564306301:android:4fc62663511c39d7d1fa14",
+        "android_client_info": {
+          "package_name": "com.xstream.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "33564306301-62mmsfva5tqmt226s6lffg5b0ppes26f.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.xstream.app",
+            "certificate_hash": "02a470fdf605f52503e6c2edb4728c83f53411dd"
+          }
+        },
+        {
+          "client_id": "33564306301-qr208uqq9j49c7o7usmjugr4adjs0e8u.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfX5LTdq9VjYp2G2mwmAPndJJD7Ddcl-U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "33564306301-qr208uqq9j49c7o7usmjugr4adjs0e8u.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
