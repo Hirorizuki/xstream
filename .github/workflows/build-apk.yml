@@ -1,0 +1,116 @@
+name: Build XSTREAM APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Restore google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            mkdir -p android/app
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          elif [ ! -f android/app/google-services.json ]; then
+            echo "::error::android/app/google-services.json tidak ditemukan dan secret GOOGLE_SERVICES_JSON kosong."
+            exit 1
+          fi
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p android/app
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=${KEYSTORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=upload-keystore.jks
+          EOF
+          else
+            echo "::warning::KEYSTORE_BASE64 tidak diset. Pastikan APK memakai debug key; Google Sign-In bisa gagal karena SHA-1 berbeda."
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze project
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Release APK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build apk --release \
+            --build-number=$((GITHUB_RUN_NUMBER + 100)) \
+            --dart-define=MEDIA_SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=MEDIA_SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xstream-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
+      - name: Publikasikan update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] || [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::notice::Update tidak dipublikasikan (butuh FIREBASE_SERVICE_ACCOUNT dan KEYSTORE_BASE64)."
+            exit 0
+          fi
+          export BUILD=$((GITHUB_RUN_NUMBER + 100))
+          export VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          export TAG="v${VERSION}-b${BUILD}"
+          APK=build/app/outputs/flutter-apk/xstream.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          export SHA256=$(sha256sum "$APK" | awk '{print $1}')
+          export SIZE=$(stat -c%s "$APK")
+          gh release create "$TAG" "$APK" --title "XSTREAM $TAG" --notes "${COMMIT_MSG:-Pembaruan XSTREAM}"
+          npm install --no-save firebase-admin@13 >/dev/null
+          node tool/publish_update.mjs
+
+      - name: Cleanup sensitive files
+        if: always()
+        run: |
+          rm -f android/app/upload-keystore.jks android/key.properties

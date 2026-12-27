@@ -1,0 +1,75 @@
+name: Build XSTREAM iOS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Restore GoogleService-Info.plist
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          mkdir -p ios/Runner
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > ios/Runner/GoogleService-Info.plist
+          elif [ ! -f ios/Runner/GoogleService-Info.plist ]; then
+            echo "::error::GoogleService-Info.plist tidak ada dan secret-nya kosong."
+            exit 1
+          fi
+
+      - name: Siapkan proyek iOS
+        run: bash tool/setup_ios.sh
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate Podfile dan install pods
+        run: flutter build ios --config-only --no-codesign
+
+      - name: Analyze project
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build iOS (no codesign)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}"
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r xstream-unsigned.ipa Payload
+
+      - name: Upload iOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xstream-ios-unsigned-ipa
+          path: build/ios/ipa/xstream-unsigned.ipa
+          retention-days: 14
+
+      - name: Cleanup sensitive files
+        if: always()
+        run: |
+          rm -f ios/Runner/GoogleService-Info.plist
