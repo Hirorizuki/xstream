@@ -50,6 +50,14 @@ class XStreamImage extends StatelessWidget {
     return candidates;
   }
 
+  String? _cacheKey(String url) {
+    final cleanTitle = (title ?? '').trim().toLowerCase();
+    if (cleanTitle.isNotEmpty && url.contains('/api/image')) {
+      return 'xstream_poster_$cleanTitle';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final candidates = _buildCandidates();
@@ -67,11 +75,15 @@ class XStreamImage extends StatelessWidget {
     if (index >= candidates.length) {
       return _placeholder();
     }
+    final url = candidates[index];
     return CachedNetworkImage(
-      imageUrl: candidates[index],
+      imageUrl: url,
+      cacheKey: _cacheKey(url),
       width: width,
       height: height,
       fit: fit,
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
       httpHeaders: const {
         'User-Agent':
             'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
