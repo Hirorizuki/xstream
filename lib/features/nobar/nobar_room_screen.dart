@@ -1187,15 +1187,15 @@ class _NobarRoomScreenState extends ConsumerState<NobarRoomScreen>
     children: [
       _player(),
       for (final p in _particles)
-        Positioned(
-          right: 54,
-          bottom: 42,
-          child: NobarEmojiBurst(
-            key: ValueKey<int>(p.id),
-            particle: p,
-            onDone: () => _removeParticle(p.id),
-          ),
-        ),
+  Positioned(
+    key: ValueKey<int>(p.id), // pindah ke sini
+    right: 54,
+    bottom: 42,
+    child: NobarEmojiBurst(
+      particle: p,
+      onDone: () => _removeParticle(p.id),
+    ),
+  ),
       if (_interrupted && !_isHost)
         Center(
           child: NobarPill(
