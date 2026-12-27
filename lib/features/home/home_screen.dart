@@ -214,61 +214,62 @@ class _HomeScreenState extends State<HomeScreen> {
                   margin: const EdgeInsets.symmetric(horizontal: 16),
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22)),
+                    borderRadius: BorderRadius.circular(22),
+                  ),
                   child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    XStreamImage(
-                      primaryUrl: item.cover,
-                      fallbackUrl: item.poster,
-                      title: item.title,
-                      fit: BoxFit.cover,
-                    ),
-                    Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0xE60B0B12)],
+                    fit: StackFit.expand,
+                    children: [
+                      XStreamImage(
+                        primaryUrl: item.cover,
+                        fallbackUrl: item.poster,
+                        title: item.title,
+                        fit: BoxFit.cover,
+                      ),
+                      Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Color(0xE60B0B12)],
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      bottom: 16,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          if (item.genres.isNotEmpty) ...[
-                            const SizedBox(height: 4),
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 16,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              item.genres.take(3).join(' • '),
+                              item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: AppTheme.textSecondary,
-                                fontSize: 12,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
+                            if (item.genres.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                item.genres.take(3).join(' • '),
+                                style: const TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            GradientButton(
+                              label: 'Watch Now',
+                              onPressed: () => _openDetail(item),
+                            ),
                           ],
-                          const SizedBox(height: 12),
-                          GradientButton(
-                            label: 'Watch Now',
-                            onPressed: () => _openDetail(item),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -392,6 +393,7 @@ class SectionListScreen extends StatefulWidget {
 
 class _SectionListScreenState extends State<SectionListScreen> {
   static const _step = 30;
+  static const _maxLimit = 100;
   final _api = ApiService();
   final _scroll = ScrollController();
   late final List<AnimeItem> _items = [...widget.items];
@@ -414,14 +416,18 @@ class _SectionListScreenState extends State<SectionListScreen> {
     super.dispose();
   }
 
-  // API tidak punya parameter halaman, jadi limit dinaikkan bertahap dan
-  // hanya item baru yang ditambahkan.
+  // API membatasi maksimal limit=100; di atas itu server mengembalikan HTTP 400.
   Future<void> _loadMore() async {
     final endpoint = widget.endpoint;
     if (endpoint == null || _loading || !_hasMore) return;
+    if (_limit >= _maxLimit) {
+      setState(() => _hasMore = false);
+      return;
+    }
+
     setState(() => _loading = true);
     try {
-      final limit = _limit + _step;
+      final limit = (_limit + _step).clamp(1, _maxLimit);
       final result = await _api.getSection(endpoint, limit: limit);
       if (!mounted) return;
       final seen = _items.map((e) => e.id).toSet();
@@ -429,12 +435,13 @@ class _SectionListScreenState extends State<SectionListScreen> {
       setState(() {
         _limit = limit;
         _items.addAll(fresh);
-        _hasMore = result.length >= limit;
+        _hasMore = result.length >= limit && limit < _maxLimit;
       });
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Gagal memuat daftar. Gulir lagi.')));
+          SnackBar(content: Text('Gagal memuat daftar: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -450,8 +457,7 @@ class _SectionListScreenState extends State<SectionListScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-      bottomNavigationBar:
-          _loading ? const LinearProgressIndicator() : null,
+      bottomNavigationBar: _loading ? const LinearProgressIndicator() : null,
       body: GridView.builder(
         controller: _scroll,
         padding: const EdgeInsets.all(16),
