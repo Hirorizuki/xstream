@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/x_colors.dart';
 import '../../core/widgets/liquid_glass.dart';
 
-/// Reaksi emoji yang tersedia di room (sama dengan Omnime).
-const kNobarReactions = ['🔥', '😂', '😮', '👏', '❤️'];
+/// Reaksi emoji yang tersedia di room.
+const kNobarReactions = ['🔥', '😂', '😮', '👏', '❤️', '😹'];
 
 const _avatarPalette = <Color>[
   Color(0xFFBE185D),
@@ -346,7 +346,10 @@ class _NobarEmojiBurstState extends State<NobarEmojiBurst>
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1350),
+      duration: const Duration(milliseconds: 2400),
+      // Tanpa ini, HP yang mematikan animasi memangkas durasi jadi 5%
+      // sehingga emoji cuma berkedip.
+      animationBehavior: AnimationBehavior.preserve,
     )..addStatusListener((status) {
       if (status == AnimationStatus.completed) widget.onDone();
     });
